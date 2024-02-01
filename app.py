@@ -1,0 +1,64 @@
+from aiohttp import web
+import asyncio
+import logging
+
+loop = asyncio.new_event_loop()
+asyncio.set_event_loop(loop)
+
+logging.basicConfig(level=logging.INFO)
+
+routes = web.RouteTableDef()
+
+import sys
+sys.path.append("../rtcbot")
+
+from rtcbot import getRTCBotJS
+from connection_handler import ConnectionHandler
+from busy_connection_handler import BusyConnectionHandler
+from call_connection_handler import CallConnectionHandler
+from connection_handler import ConnectionHandler
+from turn_credentials import getTURNCredentials
+
+
+@routes.post("/connect")
+async def connect(request):
+    clientOffer = await request.json()
+    if request.query_string == "call":
+        if CallConnectionHandler.current:
+            conn = BusyConnectionHandler(loop=loop)
+        else:
+            conn = CallConnectionHandler(loop=loop)
+    else:
+        conn = ConnectionHandler()
+    serverResponse = await conn.getLocalDescription(clientOffer)
+    return web.json_response(serverResponse)
+
+async def cleanup(app=None):
+    await ConnectionHandler.cleanup()
+
+@routes.get("/")
+async def index(request):
+    with open("index.html", "r") as f:
+        return web.Response(content_type="text/html", text=f.read())
+
+@routes.get("/styles.css")
+async def stylescss(request):
+    with open("styles.css", "r") as f:
+        return web.Response(content_type="text/css", text=f.read())
+
+@routes.get("/rtcbot.js")
+async def rtcbotjs(request):
+    return web.Response(content_type="application/javascript", text=getRTCBotJS())
+
+@routes.get("/app.js")
+async def appjs(request):
+    with open("app.js", "r") as f:
+        username, credential = getTURNCredentials()
+        content = f.read().replace("username: 'robbet'", f"username: '{username}'")
+        content = content.replace("credential: ''", f"credential: '{credential}'")
+        return web.Response(content_type="application/javascript", text=content)
+
+app = web.Application()
+app.add_routes(routes)
+app.on_shutdown.append(cleanup)
+web.run_app(app, loop=loop, port=3000)
