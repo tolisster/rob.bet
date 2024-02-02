@@ -31,23 +31,39 @@ body {
     border-radius: 5px;
 }
 
+@keyframes bounce {
+    0% { transform: translate(-50%, 0); }
+    50% { transform: translate(-50%, -20px) rotate(-90deg); }
+    100% { transform: translate(-50%, 0) rotate(0); }
+}
+
 #call-button {
     position: absolute;
     bottom: 20%;
     left: 50%;
     transform: translateX(-50%);
     background-color: #25D366; /* Green color similar to WhatsApp call button */
-    padding: 15px 8%;
+    padding: 20px 40px;
     border: none;
     border-radius: 50px;
     cursor: pointer;
     display: flex;
     color: #fff;
     transition: background-color 0.3s;
+    animation: bounce 0.5s ease forwards;
+}
+
+#call-button .icon {
+    width: 2em;
+    height: 2em;
+    vertical-align: -.125em;
+    transform: rotate(135deg);
 }
 
 #call-button.active {
     background-color: #FF3B30;
+    transform: translate(-50%, -20px) rotate(90deg);
+    animation: none;
 }
 
 #call-button:disabled {
