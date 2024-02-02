@@ -14,3 +14,7 @@ pytest-asyncio
 pytest-aiohttp
 pytest-cov
 pytest-timeout
+SpeechRecognition
+pydub
+openai
+opencv-python
