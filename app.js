@@ -1,31 +1,14 @@
 let conn;
-let localStream;
 let isCallState = false;
 let localVideoElement;
 
 const videoContainer = document.getElementById('video-container');
 const remoteVideo = document.getElementById("remote-video");
-const localVideo = document.getElementById("local-video");
 const toggleButton = document.getElementById("toggle-button");
 const remoteAudio = document.querySelector("audio");
 const callButton = document.getElementById('call-button');
 
-async function toggleCall(isButton) {
-    callButton.disabled = true;
-
-    if (conn) {
-        isCallState = !isCallState;
-        callButton.classList.toggle("active", isCallState);
-
-        conn._defaultChannel.onclose = undefined;
-
-        await conn.close();
-
-        if (!isCallState) {
-            videoContainer.removeChild(localVideoElement);        
-        }
-    }
-
+async function openConnection() {
     conn = new rtcbot.RTCConnection(true, {
         iceServers: [
             { urls: ["stun:rob.bet:3478"] },
@@ -49,42 +32,99 @@ async function toggleCall(isButton) {
     conn.audio.subscribe(stream => {
         remoteAudio.srcObject = stream;
     });
-        
-    if (isCallState) {
-        localStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+}
 
-        localVideoElement = document.createElement('video');
-        localVideoElement.id = 'local-video';
-        localVideoElement.autoplay = true;
-        localVideoElement.muted = true;
-        localVideoElement.srcObject = localStream;
-        videoContainer.appendChild(localVideoElement);
+async function negotiate() {
+    const offer = await conn.getLocalDescription();
 
-        conn.video.putSubscription(localStream.getVideoTracks()[0]);
-        conn.audio.putSubscription(localStream.getAudioTracks()[0]);
-    } else {
-        if (localStream) {
-            localStream.getVideoTracks()[0].stop();
-            localStream.getAudioTracks()[0].stop();
+    conn._defaultChannel.onclose = () => {
+        console.log("onclose");
+
+        if (isCallState) {
+            toggleCall();
         }
-    }
+    };
 
-    let offer = await conn.getLocalDescription();
-
-    if (isCallState) {
-        conn._defaultChannel.onclose = () => {
-            console.log("Hung Up");
-            toggleCall()
-        };
-    }
-
-    let response = await fetch("/connect" + (isCallState ? "?call" : ""), {
+    const response = await fetch("/connect" + (isCallState ? "?call" : ""), {
         method: "POST",
         cache: "no-cache",
         body: JSON.stringify(offer)
     });
 
     await conn.setRemoteDescription(await response.json());
+}
+
+function closeConnection() {
+    conn._defaultChannel.onclose = undefined;
+
+    return conn.close();
+}
+
+async function openCallConnection() {
+    try {
+        const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+
+        localVideoElement = document.createElement('video');
+        localVideoElement.id = 'local-video';
+        localVideoElement.autoplay = true;
+        localVideoElement.muted = true;
+        localVideoElement.srcObject = stream;
+        videoContainer.appendChild(localVideoElement);
+    } catch (err) {
+    }
+
+    await openConnection();
+    
+    if (localVideoElement?.srcObject) {
+        conn.video.putSubscription(localVideoElement.srcObject.getVideoTracks()[0]);
+        conn.audio.putSubscription(localVideoElement.srcObject.getAudioTracks()[0]);
+    }
+}
+
+function closeCallConnection() {
+    if (localVideoElement?.srcObject) {
+        const stream = localVideoElement.srcObject;
+        const tracks = stream.getTracks();
+    
+        tracks.forEach((track) => {
+            track.stop();
+        });
+    
+        localVideoElement.srcObject = null;
+    
+        videoContainer.removeChild(localVideoElement);
+    }
+
+    return closeConnection();
+}
+
+async function toggleCall() {
+    callButton.disabled = true;
+
+    if (conn) {
+        if (isCallState) {
+            await closeCallConnection();
+        } else {
+            await closeConnection();
+        }
+
+        isCallState = !isCallState;
+        callButton.classList.toggle("active", isCallState);
+    }
+
+    if (isCallState) {
+        await openCallConnection();
+    } else {
+        await openConnection();
+    }
+
+    try {
+        await negotiate();
+    } catch (err) {
+        if (isCallState) {
+            toggleCall();
+        }
+    }
 
     callButton.disabled = false;
 }

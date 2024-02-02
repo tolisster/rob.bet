@@ -85,14 +85,27 @@ class PhoneProducer(ThreadedSubscriptionProducer):
             yield chunk
 
     def _work(self):
-        while True:
-            text, lang = self.textQueue.get()
-            #text = "test"
+        content = ''
+        while not self._shouldClose:
+
+            #content, lang = self.textQueue.get()
+            while True:
+                try:
+                    start_time, text, lang = self.textQueue.get(timeout=0.5)
+                    content += ' ' + text
+                except queue.Empty:
+                    break
+
+            content = content.strip()
+            if not content:
+                continue
+
+            print(f'----------------{content}----------------')
             stream = self.openai.chat.completions.create(
                 model="gpt-4-1106-preview",
                 messages=[
                     {"role": "system", "content": "speak briefly"},
-                    {"role": "user", "content": text}
+                    {"role": "user", "content": content}
                 ],
                 temperature=1.0,
                 #stream=True,
@@ -112,6 +125,9 @@ class PhoneProducer(ThreadedSubscriptionProducer):
             logging.debug("mp3 put_nowait %d", count)
             start_time = time.time()
             while True:
+                if count % 10 == 0 and not self.textQueue.empty():
+                    break
+
                 count += 1
                 try:
                     data = next(audio)
@@ -127,6 +143,8 @@ class PhoneProducer(ThreadedSubscriptionProducer):
                     time.sleep(sleep_duration)
                 else:
                     logging.warning("Processing time exceeds block duration. Consider optimization.")
+
+            content = ''
 
     def _producer(self):
 
@@ -152,7 +170,7 @@ class PhoneProducer(ThreadedSubscriptionProducer):
             current_time = time.time()
             elapsed_time = current_time - start_time
 
-            data = np.random.normal(0, 0.005, chunk_size)
+            data = np.random.normal(0, 0.001, chunk_size)
 
             try:
                 audio_chunk = self.q.get_nowait()
