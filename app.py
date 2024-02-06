@@ -25,11 +25,11 @@ async def connect(request):
     clientOffer = await request.json()
     if request.query_string == "call":
         if CallConnectionHandler.current:
-            conn = BusyConnectionHandler(loop=loop)
+            conn = BusyConnectionHandler(request=request, loop=loop)
         else:
-            conn = CallConnectionHandler(loop=loop)
+            conn = CallConnectionHandler(request=request, loop=loop)
     else:
-        conn = ConnectionHandler()
+        conn = ConnectionHandler(request=request)
     serverResponse = await conn.getLocalDescription(clientOffer)
     return web.json_response(serverResponse)
 
@@ -53,9 +53,11 @@ async def rtcbotjs(request):
 @routes.get("/app.js")
 async def appjs(request):
     with open("app.js", "r") as f:
-        username, credential = getTURNCredentials()
-        content = f.read().replace("username: 'robbet'", f"username: '{username}'")
-        content = content.replace("credential: ''", f"credential: '{credential}'")
+        content = f.read()
+        if request.headers.get('X-FORWARDED-FOR', None) != '::ffff:89.149.94.249':
+            username, credential = getTURNCredentials()
+            content = content.replace("username = 'robbet'", f"username = '{username}'")
+            content = content.replace("credential = ''", f"credential = '{credential}'")
         return web.Response(content_type="application/javascript", text=content)
 
 app = web.Application()

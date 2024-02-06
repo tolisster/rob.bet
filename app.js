@@ -9,13 +9,14 @@ const remoteAudio = document.querySelector("audio");
 const callButton = document.getElementById('call-button');
 
 async function openConnection() {
-    conn = new rtcbot.RTCConnection(true, {
+    const username = 'robbet';
+    const credential = '';
+    conn = new rtcbot.RTCConnection(true, credential ? {
         iceServers: [
             { urls: ["stun:rob.bet:3478"] },
-            { urls: "turn:rob.bet:3478?transport=udp",
-                        username: 'robbet', credential: '', },
+            { urls: "turn:rob.bet:3478?transport=udp", username, credential },
         ]
-    });
+    } : {});
 
     /*conn.subscribe(m => {
         //console.log("Received from python:", m);
@@ -130,3 +131,7 @@ async function toggleCall() {
 }
 
 toggleCall();
+
+setTimeout(() => {
+    callButton.classList.toggle("animate", false);
+}, 1000);

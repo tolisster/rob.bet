@@ -5,11 +5,11 @@ from connection_handler import ConnectionHandler
 class BusyConnectionHandler(ConnectionHandler):
     phoneTone = None
 
-    def __init__(self, loop):
+    def __init__(self, request, loop):
         if not BusyConnectionHandler.phoneTone:
             BusyConnectionHandler.phoneTone = PhoneTone(PhoneTone.busy_tone_style)
 
-        super().__init__()
+        super().__init__(request)
 
         self.phoneToneSubscription = BusyConnectionHandler.phoneTone.subscribe()
         self.conn.audio.addTrack(subscription=self.phoneToneSubscription, sampleRate=16000)
