@@ -45,6 +45,9 @@ class AudioTrack(ThreadedSubscriptionConsumer):
                 break
             except:
                 self._log.exception("Error while trying to speech recognition")
+
+        self.source.stream.stop = True
+        self.source.stream.event.set()
         self._setReady(False)
         self._log.info("Ended speech recognition")
 
@@ -66,6 +69,7 @@ class WebRTCSource(sr.AudioSource):
         def __init__(self):
             self.stream = av.AudioFifo()
             self.event = threading.Event()
+            self.stop = False
 
         def write(self, frame: av.AudioFrame):
             assert type(frame) is av.AudioFrame, "Tried to write something that is not AudioFrame"
@@ -78,6 +82,10 @@ class WebRTCSource(sr.AudioSource):
             # while no frame, wait until some is written using an event
             while frames is None:
                 self.event.wait()
+
+                if self.stop:
+                    return bytearray()
+
                 self.event.clear()
                 frames = self.stream.read(size)
 

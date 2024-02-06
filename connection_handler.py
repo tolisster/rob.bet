@@ -6,16 +6,16 @@ class ConnectionHandler:
     camera = None
     active_connections = []
 
-    def __init__(self):
+    def __init__(self, request):
         if not ConnectionHandler.camera:
             ConnectionHandler.camera = CVCamera()
 
-        username, credential = getTURNCredentials()
-        self.conn = RTCConnection(rtcConfiguration=RTCConfiguration([
-            RTCIceServer(urls="stun:rob.bet:3478"),
-            RTCIceServer(urls="turn:rob.bet:3478",
-                        username=username, credential=credential)
-        ]))
+        configuration = []
+        if request.headers.get('X-FORWARDED-FOR', None) != '::ffff:89.149.94.249':
+            username, credential = getTURNCredentials()
+            configuration.append(RTCIceServer(urls="stun:rob.bet:3478"))
+            configuration.append(RTCIceServer(urls="turn:rob.bet:3478", username=username, credential=credential))
+        self.conn = RTCConnection(rtcConfiguration=RTCConfiguration(configuration))
 
         self.videoSubscription = ConnectionHandler.camera.subscribe()
         self.conn.video.putSubscription(self.videoSubscription)

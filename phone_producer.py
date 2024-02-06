@@ -115,36 +115,43 @@ class PhoneProducer(ThreadedSubscriptionProducer):
             #    print(chunk.choices[0].delta.content or "", end="")
             print(content)
 
-            chunk_size = 1024
-            audio = self.read_mp3_in_chunks(content, chunk_size)
-
-            period = chunk_size / 16000
-            count = 0
-            data = next(audio)
-            self.q.put_nowait(data)
-            logging.debug("mp3 put_nowait %d", count)
-            start_time = time.time()
-            while True:
-                if count % 10 == 0 and not self.textQueue.empty():
-                    break
-
-                count += 1
-                try:
-                    data = next(audio)
-                    self.q.put_nowait(data)
-                    logging.debug("mp3 put_nowait %d", count)
-                except StopIteration:
-                    logging.debug("mp3 finished")
-                    break
-
-                sleep_duration = start_time + count * period - time.time()
-                logging.debug("mp3 sleep_duration %f", sleep_duration)
-                if sleep_duration > 0:
-                    time.sleep(sleep_duration)
-                else:
-                    logging.warning("Processing time exceeds block duration. Consider optimization.")
+            text_to_audio_thread = threading.Thread(target=self.text_to_audio, args=(content, ), name="text_to_audio")
+            text_to_audio_thread.start()
+            text_to_audio_thread.join()
 
             content = ''
+
+    def text_to_audio(self, content):
+        print(f"started text_to_audio {content}")
+        chunk_size = 1024
+        audio = self.read_mp3_in_chunks(content, chunk_size)
+
+        period = chunk_size / 16000
+        count = 0
+        data = next(audio)
+        self.q.put_nowait(data)
+        logging.debug("mp3 put_nowait %d", count)
+        start_time = time.time()
+        while True:
+            #if count % 10 == 0 and not self.textQueue.empty():
+            #    break
+
+            count += 1
+            try:
+                data = next(audio)
+                self.q.put_nowait(data)
+                logging.debug("mp3 put_nowait %d", count)
+            except StopIteration:
+                logging.debug("mp3 finished")
+                break
+
+            sleep_duration = start_time + count * period - time.time()
+            logging.debug("mp3 sleep_duration %f", sleep_duration)
+            if sleep_duration > 0:
+                time.sleep(sleep_duration)
+            else:
+                logging.warning("Processing time exceeds block duration. Consider optimization.")
+        print(f"finished text_to_audio {content}")
 
     def _producer(self):
 
@@ -170,7 +177,7 @@ class PhoneProducer(ThreadedSubscriptionProducer):
             current_time = time.time()
             elapsed_time = current_time - start_time
 
-            data = np.random.normal(0, 0.001, chunk_size)
+            data = np.random.normal(0, 0.003, chunk_size)
 
             try:
                 audio_chunk = self.q.get_nowait()
