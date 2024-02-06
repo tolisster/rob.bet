@@ -13,10 +13,10 @@ class CallConnectionHandler(ConnectionHandler):
     phoneTone = None
     pickUpHandle = None
 
-    def __init__(self, loop):
+    def __init__(self, request, loop):
         #CallConnectionHandler.phoneTone = PhoneTone(PhoneTone.ringing_tone_style)
 
-        super().__init__()
+        super().__init__(request)
 
         #self.phoneToneSubscription = CallConnectionHandler.phoneTone.subscribe()
         #self.conn.audio.addTrack(subscription=self.phoneToneSubscription, sampleRate=16000)
@@ -24,7 +24,7 @@ class CallConnectionHandler(ConnectionHandler):
         #phoneSignal.speechRecognition.putSubscription(self.webAudioSubscription)
         CallConnectionHandler.current = self
 
-        #self.phoneTimerHandle = loop.call_later(10, lambda: asyncio.create_task(self.pickUp()))
+        self.phoneTimerHandle = loop.call_later(60 * 5, lambda: self.conn.close())
         asyncio.create_task(self.pickUp())
 
     async def pickUp(self):

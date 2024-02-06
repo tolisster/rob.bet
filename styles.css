@@ -33,7 +33,7 @@ body {
 
 @keyframes bounce {
     0% { transform: translate(-50%, 0); }
-    50% { transform: translate(-50%, -20px) rotate(-90deg); }
+    50% { transform: translate(-50%, -20px) rotate(45deg); }
     100% { transform: translate(-50%, 0) rotate(0); }
 }
 
@@ -49,8 +49,7 @@ body {
     cursor: pointer;
     display: flex;
     color: #fff;
-    transition: background-color 0.3s;
-    animation: bounce 0.5s ease forwards;
+    transition: transform 0.3s;
 }
 
 #call-button .icon {
@@ -60,10 +59,13 @@ body {
     transform: rotate(135deg);
 }
 
+#call-button.animate {
+    animation: bounce 0.5s ease forwards;
+}
+
 #call-button.active {
     background-color: #FF3B30;
-    transform: translate(-50%, -20px) rotate(90deg);
-    animation: none;
+    transform: translate(-50%, -20px) rotate(45deg);
 }
 
 #call-button:disabled {
