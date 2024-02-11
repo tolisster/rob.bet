@@ -1,13 +1,17 @@
 import io
 import time
+import re
 import asyncio
 import logging
 import numpy as np
 import threading, queue
 import requests
 from pydub import AudioSegment
+#import nltk
+#nltk.download('punkt')
 
 from rtcbot.base import ThreadedSubscriptionProducer
+from whisper.languages import LANGUAGES
 
 
 def speed_change(sound, speed=1.0):
@@ -25,9 +29,12 @@ def speed_change(sound, speed=1.0):
 class PhoneProducer(ThreadedSubscriptionProducer):
     _log = logging.getLogger("robbet.phone_producer")
 
-    def __init__(self, openai, textQueue):
+    def __init__(self, openai, textQueue, speechToAudioEvent, language):
         self.openai = openai
         self.textQueue = textQueue
+        self.speechToAudioEvent = speechToAudioEvent
+        self.language = language
+        self.last_lang = None
 
         super().__init__(defaultSubscriptionType=asyncio.Queue, logger=self._log)
 
@@ -50,10 +57,9 @@ class PhoneProducer(ThreadedSubscriptionProducer):
         response.raise_for_status()
 
         for chunk in response.iter_content(chunk_size=chunk_size):
-            #print(f"Chunk size: {len(chunk)}")  # Print the size of each chunk
             yield chunk
 
-    def read_mp3_in_chunks(self, content, chunk_size=1024):
+    def read_mp3_in_chunks(self, content):
         stream = self.stream_audio(
             voice="onyx",
             speed=.8,
@@ -74,6 +80,9 @@ class PhoneProducer(ThreadedSubscriptionProducer):
         # Normalize values to the range [-1, 1]
         audio_array /= np.max(np.abs(audio_array), axis=0)
 
+        return audio_array
+
+    def audio_chunk(self, audio_array, chunk_size = 1024):
         for i in range(0, len(audio_array), chunk_size):
             chunk = audio_array[i:i + chunk_size]
 
@@ -84,74 +93,199 @@ class PhoneProducer(ThreadedSubscriptionProducer):
 
             yield chunk
 
+    def __sentences(self, text):
+        sentences = re.split(r'([.:;?!] |\n)', text)
+        #sentences = nltk.sent_tokenize(text)
+        #print(sentences)
+        if len(sentences) > 1:
+            for i in range(0, len(sentences), 2):
+                s = "".join(sentences[i:i+2])
+                #print(i, len(sentences), s)
+                if i == len(sentences) - 1:
+                    yield s, False
+                else:
+                    yield s, True
+
+    def __section(self, string):
+        sections = re.split(r'\[([a-z]{2})[^\]]*\]', string)
+        #print(string, sections)
+        if len(sections) == 1:
+            text = string.strip()
+            if text:
+                yield text, self.last_lang
+        for j in range(1, len(sections), 2):
+            self.last_lang = sections[j]
+            text = sections[j+1].strip()
+            #print(j, self.last_lang, text)
+            if text:
+                yield text, self.last_lang
+
     def _work(self):
-        content = ''
+        messages = list()
+
+        system_arr = []
+        system_arr.append("You are Robbet, a robot, created by a schoolboy and his dad from the city of Chisinau, can't walk, but you have legs, can to see, turn your head and eyes in the wake of people.")
+        system_arr.append("You is reluctant to communicate speaks with sarcastic, scary in every sentence, can listen and speak.")#"speak briefly"
+        if self.language:
+            system_arr.append(f"Speak in {LANGUAGES[self.language]} language.")
+        c = " ".join(system_arr)
+        print(f"system: {c}")
+        messages.append({ "role": "system", "content": c })
+
+        last_check_time = time.time()
+        user_content = ""
+        last_language = self.language
         while not self._shouldClose:
+            if last_language != self.language:
+                c = f"The user changed the language, repeat in {LANGUAGES[self.language]}."
+                print(f"system: {c}")
+                messages.append({ "role": "system", "content": c })
+                last_language = self.language
 
-            #content, lang = self.textQueue.get()
-            while True:
-                try:
-                    start_time, text, lang = self.textQueue.get(timeout=0.5)
-                    content += ' ' + text
-                except queue.Empty:
-                    break
+            else:
+                while True:
+                    try:
+                        start_time, text, lang = self.textQueue.get(timeout=0.5)
+                        user_content += ' ' + text
+                        last_check_time = time.time()
+                    except queue.Empty:
+                        break
 
-            content = content.strip()
-            if not content:
-                continue
+                user_content = user_content.strip()
+                if user_content:
+                    print(f"user: {user_content}")
+                    messages.append({ "role": "user", "content": user_content })
+                else:
+                    if time.time() - last_check_time > 40:
+                        c = "Microphone is turned off or user is silent."
+                        print(f"system: {c}")
+                        messages.append({ "role": "system", "content": c })
+                        last_check_time = time.time()
+                    else:
+                        continue
 
-            print(f'----------------{content}----------------')
             stream = self.openai.chat.completions.create(
                 model="gpt-4-1106-preview",
-                messages=[
-                    {"role": "system", "content": "speak briefly"},
-                    {"role": "user", "content": content}
-                ],
+                messages=messages,
                 temperature=1.0,
-                #stream=True,
+                stream=True,
             )
-            content = stream.choices[0].message.content
-            #async for chunk in stream:
-            #    print(chunk.choices[0].delta.content or "", end="")
-            print(content)
 
-            text_to_audio_thread = threading.Thread(target=self.text_to_audio, args=(content, ), name="text_to_audio")
-            text_to_audio_thread.start()
-            text_to_audio_thread.join()
-
-            content = ''
-
-    def text_to_audio(self, content):
-        print(f"started text_to_audio {content}")
-        chunk_size = 1024
-        audio = self.read_mp3_in_chunks(content, chunk_size)
-
-        period = chunk_size / 16000
-        count = 0
-        data = next(audio)
-        self.q.put_nowait(data)
-        logging.debug("mp3 put_nowait %d", count)
-        start_time = time.time()
-        while True:
-            #if count % 10 == 0 and not self.textQueue.empty():
-            #    break
-
-            count += 1
-            try:
-                data = next(audio)
-                self.q.put_nowait(data)
-                logging.debug("mp3 put_nowait %d", count)
-            except StopIteration:
-                logging.debug("mp3 finished")
+            if self._shouldClose:
                 break
 
-            sleep_duration = start_time + count * period - time.time()
-            logging.debug("mp3 sleep_duration %f", sleep_duration)
-            if sleep_duration > 0:
-                time.sleep(sleep_duration)
-            else:
-                logging.warning("Processing time exceeds block duration. Consider optimization.")
-        print(f"finished text_to_audio {content}")
+            if not self.textQueue.empty():
+                continue
+
+            text_to_audio_queue = queue.Queue()
+
+            text_to_audio_thread = threading.Thread(target=self.text_to_audio, args=(text_to_audio_queue, ), name="text_to_audio")
+            text_to_audio_thread.start()
+
+            finish_reason = ''
+            content = ''
+            role = ''
+            sentence = ''
+            for chunk in stream:
+                logging.debug(chunk.model_dump_json())
+                if not chunk.choices:
+                    continue
+
+                if chunk.choices[0].finish_reason is None:
+                    chunk_message = chunk.choices[0].delta
+                    #print(f"Message received after request: {chunk_message}")
+                    if chunk_message.role is not None:
+                        role = chunk_message.role
+                        print(f'{role}: ', end="", flush=True)
+
+                    if chunk_message.content:
+                        content += chunk_message.content
+                        print(chunk_message.content, end="", flush=True)
+
+                        sentence += chunk_message.content
+                        sentences = self.__sentences(sentence)
+                        #sentences = nltk.sent_tokenize(sentence)
+                        #print(sentences)
+                        for s, terminated in sentences:
+                            if not terminated:
+                                sentence = s
+                            else:
+                                sections = self.__section(s)
+                                #print(s, sections)
+                                for text, lang in sections:
+                                    text_to_audio_queue.put_nowait((text, lang))
+                else:
+                    finish_reason = chunk.choices[0].finish_reason
+
+            print(flush=True)
+            if sentence:
+                text_to_audio_queue.put_nowait((sentence.strip(), self.last_lang))
+
+            text_to_audio_queue.join()
+            text_to_audio_queue.put(None)
+            text_to_audio_thread.join()
+
+            #print(f'{role}: {content}')
+            messages.append({ "role": role, "content": content })
+
+            last_check_time = time.time()
+            user_content = ''
+
+    def text_to_audio(self, text_to_audio_queue):
+        speech_audio_queue = queue.Queue()
+
+        speech_audio_thread = threading.Thread(target=self.speech_audio, args=(speech_audio_queue, ), name="speech_audio")
+        speech_audio_thread.start()
+
+        while not self._shouldClose:
+            data = text_to_audio_queue.get()
+            if data is None: break
+
+            content, lang = data
+            audio = self.read_mp3_in_chunks(content)
+
+            speech_audio_queue.put_nowait(audio)
+            text_to_audio_queue.task_done()
+
+        speech_audio_queue.join()
+        speech_audio_queue.put(None)
+        speech_audio_thread.join()
+
+    def speech_audio(self, speech_audio_queue):
+        self.speechToAudioEvent.set()
+
+        while not self._shouldClose:
+            audio = speech_audio_queue.get()
+            if audio is None: break
+
+            audio_chunks = self.audio_chunk(audio)
+            chunk_size = 1024
+            period = chunk_size / 16000
+            count = 0
+            start_time = time.time()
+            while True:
+                #if count % 10 == 0 and not self.textQueue.empty():
+                #    break
+
+                count += 1
+                try:
+                    data = next(audio_chunks)
+                    self.q.put_nowait(data)
+                    logging.debug("mp3 put_nowait %d", count)
+                except StopIteration:
+                    logging.debug("mp3 finished")
+                    break
+
+                sleep_duration = start_time + count * period - time.time()
+                logging.debug("mp3 sleep_duration %f", sleep_duration)
+                if sleep_duration > 0:
+                    time.sleep(sleep_duration)
+                else:
+                    logging.warning("Processing time exceeds block duration. Consider optimization.")
+
+            speech_audio_queue.task_done()
+
+        self.speechToAudioEvent.clear()
 
     def _producer(self):
 
@@ -177,7 +311,7 @@ class PhoneProducer(ThreadedSubscriptionProducer):
             current_time = time.time()
             elapsed_time = current_time - start_time
 
-            data = np.random.normal(0, 0.003, chunk_size)
+            data = np.random.normal(0, 0.002, chunk_size)
 
             try:
                 audio_chunk = self.q.get_nowait()

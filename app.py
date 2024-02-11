@@ -22,15 +22,15 @@ from turn_credentials import getTURNCredentials
 
 @routes.post("/connect")
 async def connect(request):
-    clientOffer = await request.json()
-    if request.query_string == "call":
+    data = await request.json()
+    if "call" in data and data["call"]:
         if CallConnectionHandler.current:
             conn = BusyConnectionHandler(request=request, loop=loop)
         else:
-            conn = CallConnectionHandler(request=request, loop=loop)
+            conn = CallConnectionHandler(request=request, language=data["lang"] if "lang" in data else None, loop=loop)
     else:
         conn = ConnectionHandler(request=request)
-    serverResponse = await conn.getLocalDescription(clientOffer)
+    serverResponse = await conn.getLocalDescription(data["offer"])
     return web.json_response(serverResponse)
 
 async def cleanup(app=None):
@@ -52,12 +52,13 @@ async def rtcbotjs(request):
 
 @routes.get("/app.js")
 async def appjs(request):
-    with open("app.js", "r") as f:
+    with open("app.js", "r") as f, open("in-browser-language.js", "r") as iblf:
         content = f.read()
         if request.headers.get('X-FORWARDED-FOR', None) != '::ffff:89.149.94.249':
             username, credential = getTURNCredentials()
             content = content.replace("username = 'robbet'", f"username = '{username}'")
             content = content.replace("credential = ''", f"credential = '{credential}'")
+        content = iblf.read() + content
         return web.Response(content_type="application/javascript", text=content)
 
 app = web.Application()

@@ -71,3 +71,28 @@ body {
 #call-button:disabled {
     background-color: #444;
 }
+
+select {
+    background-color: #555; /* Darker background color */
+    color: #fff; /* Light text color */
+    padding: 8px;
+    border: none;
+    border-radius: 4px;
+    font-size: 16px;
+    appearance: none; /* Remove default arrow */
+    -webkit-appearance: none; /* Remove default arrow for Safari */
+    -moz-appearance: none; /* Remove default arrow for Firefox */
+}
+
+option {
+    background-color: #555; /* Darker background color */
+    color: #fff; /* Light text color */
+}
+
+#languages {
+    position: absolute;
+    top: 15px;
+    left: 50%;
+    transform: translateX(-50%);
+    text-align: center;
+}
