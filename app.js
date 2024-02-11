@@ -7,6 +7,7 @@ const remoteVideo = document.getElementById("remote-video");
 const toggleButton = document.getElementById("toggle-button");
 const remoteAudio = document.querySelector("audio");
 const callButton = document.getElementById('call-button');
+const selectElement = document.getElementById('languages');
 
 async function openConnection() {
     const username = 'robbet';
@@ -18,13 +19,12 @@ async function openConnection() {
         ]
     } : {});
 
-    /*conn.subscribe(m => {
-        //console.log("Received from python:", m);
+    conn.subscribe(m => {
         const obj = JSON.parse(m);
-        if (obj.command === 'hangUp' && isCallState) {
-            toggleCall()
+        if (isCallState && obj.command === 'lang' && !window.selectedLanguage) {
+            selectElement.value = obj.lang;
         }
-    });*/
+    });
 
     conn.video.subscribe(stream => {
         remoteVideo.srcObject = stream;
@@ -39,17 +39,24 @@ async function negotiate() {
     const offer = await conn.getLocalDescription();
 
     conn._defaultChannel.onclose = () => {
-        console.log("onclose");
+        //console.log("onclose");
 
         if (isCallState) {
             toggleCall();
         }
     };
 
-    const response = await fetch("/connect" + (isCallState ? "?call" : ""), {
+    const data = { offer };
+    if (isCallState) {
+        data["call"] = true;
+    }
+    if (window.selectedLanguage) {
+        data["lang"] = window.selectedLanguage;
+    }
+    const response = await fetch("/connect", {
         method: "POST",
         cache: "no-cache",
-        body: JSON.stringify(offer)
+        body: JSON.stringify(data),
     });
 
     await conn.setRemoteDescription(await response.json());
@@ -135,3 +142,51 @@ toggleCall();
 setTimeout(() => {
     callButton.classList.toggle("animate", false);
 }, 1000);
+
+function getPreferredLanguages() {
+    const navLanguages = languageList();
+    return navLanguages.filter(lang => lang in LANGUAGES_NATIVE);
+}
+
+function setLanguageSelection() {
+    const selectedLanguage = selectElement.value;
+    window.selectedLanguage = selectedLanguage;
+    if (isCallState) {
+        conn.put_nowait({ command: "lang", lang: selectedLanguage });
+    }
+}
+
+function populateLanguages(countryCode) {
+    let languages = getPreferredLanguages();
+
+    if (countryCode) {
+        if (countryCode in countryLanguages) {
+            languages = [...new Set([...languages, ...countryLanguages[countryCode]])];
+        } else {
+            languages = [...new Set([...languages, 'en'])];
+        }
+    }
+
+    const sortedLanguageCodes = Object.keys(LANGUAGES_NATIVE).sort();
+
+    languages = [...languages, ...sortedLanguageCodes];
+
+    languages.forEach(langCode => {
+        const option = document.createElement('option');
+        option.value = langCode;
+        option.textContent = LANGUAGES_NATIVE[langCode];
+        selectElement.appendChild(option);
+    });
+    
+    selectElement.addEventListener('change', setLanguageSelection);
+    selectElement.addEventListener('focus', setLanguageSelection);
+}
+
+fetch('https://ipinfo.io/json')
+.then(response => response.json())
+.then(data => {
+    populateLanguages(data.country);
+})
+.catch(error => {
+    populateLanguages();
+});
