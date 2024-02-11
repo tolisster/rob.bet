@@ -10,6 +10,7 @@ def recognize_whisper_api(
     *,
     model: str = "whisper-1",
     openai,
+    language
 ):
     """
     Performs speech recognition on ``audio_data`` (an ``AudioData`` instance), using the OpenAI Whisper API.
@@ -33,7 +34,10 @@ def recognize_whisper_api(
 
         logging.info('Openai audio transcribe temperature %.1f', temperature)
 
-        transcript = openai.audio.transcriptions.create(model=model, file=wav_data, response_format="verbose_json", temperature=temperature)
+        if language:
+            transcript = openai.audio.transcriptions.create(model=model, file=wav_data, response_format="verbose_json", temperature=temperature, language=language)
+        else:
+            transcript = openai.audio.transcriptions.create(model=model, file=wav_data, response_format="verbose_json", temperature=temperature)
         logging.debug(transcript.model_dump_json())
 
         if transcript.language == 'nynorsk':
