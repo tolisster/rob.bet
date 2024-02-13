@@ -5,20 +5,27 @@ import logging
 loop = asyncio.new_event_loop()
 asyncio.set_event_loop(loop)
 
-logging.basicConfig(level=logging.INFO)
+logging.basicConfig(level=logging.WARNING)
 
 routes = web.RouteTableDef()
 
 import sys
 sys.path.append("../rtcbot")
 
-from rtcbot import getRTCBotJS
+from rtcbot import Websocket, getRTCBotJS
 from connection_handler import ConnectionHandler
 from busy_connection_handler import BusyConnectionHandler
 from call_connection_handler import CallConnectionHandler
 from connection_handler import ConnectionHandler
 from turn_credentials import getTURNCredentials
 
+@routes.get("/ws")
+async def websocket(request):
+    ConnectionHandler.ws = Websocket(request)
+    print("Robot Connected")
+    await ConnectionHandler.ws  # Wait until the websocket closes
+    print("Robot disconnected")
+    return ConnectionHandler.ws.ws
 
 @routes.post("/connect")
 async def connect(request):
@@ -32,9 +39,6 @@ async def connect(request):
         conn = ConnectionHandler(request=request)
     serverResponse = await conn.getLocalDescription(data["offer"])
     return web.json_response(serverResponse)
-
-async def cleanup(app=None):
-    await ConnectionHandler.cleanup()
 
 @routes.get("/")
 async def index(request):
@@ -60,6 +64,13 @@ async def appjs(request):
             content = content.replace("credential = ''", f"credential = '{credential}'")
         content = iblf.read() + content
         return web.Response(content_type="application/javascript", text=content)
+
+async def cleanup(app=None):
+    await ConnectionHandler.cleanup()
+    if ConnectionHandler.ws is not None:
+        c = ConnectionHandler.ws.close()
+        if c is not None:
+            await c
 
 app = web.Application()
 app.add_routes(routes)
