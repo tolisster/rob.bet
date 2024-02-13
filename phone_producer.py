@@ -29,12 +29,13 @@ def speed_change(sound, speed=1.0):
 class PhoneProducer(ThreadedSubscriptionProducer):
     _log = logging.getLogger("robbet.phone_producer")
 
-    def __init__(self, openai, textQueue, speechToAudioEvent, language):
+    def __init__(self, openai, textQueue, speechToAudioEvent, language, robbetConn):
         self.openai = openai
         self.textQueue = textQueue
         self.speechToAudioEvent = speechToAudioEvent
         self.language = language
         self.last_lang = None
+        self.robbetConn = robbetConn
 
         super().__init__(defaultSubscriptionType=asyncio.Queue, logger=self._log)
 
@@ -196,11 +197,11 @@ class PhoneProducer(ThreadedSubscriptionProducer):
                     #print(f"Message received after request: {chunk_message}")
                     if chunk_message.role is not None:
                         role = chunk_message.role
-                        print(f'{role}: ', end="", flush=True)
+                        #print(f'{role}: ', end="", flush=True)
 
                     if chunk_message.content:
                         content += chunk_message.content
-                        print(chunk_message.content, end="", flush=True)
+                        #print(chunk_message.content, end="", flush=True)
 
                         sentence += chunk_message.content
                         sentences = self.__sentences(sentence)
@@ -217,7 +218,7 @@ class PhoneProducer(ThreadedSubscriptionProducer):
                 else:
                     finish_reason = chunk.choices[0].finish_reason
 
-            print(flush=True)
+            #print(flush=True)
             if sentence:
                 text_to_audio_queue.put_nowait((sentence.strip(), self.last_lang))
 
@@ -225,7 +226,7 @@ class PhoneProducer(ThreadedSubscriptionProducer):
             text_to_audio_queue.put(None)
             text_to_audio_thread.join()
 
-            #print(f'{role}: {content}')
+            print(f'{role}: {content}')
             messages.append({ "role": role, "content": content })
 
             last_check_time = time.time()
@@ -258,6 +259,8 @@ class PhoneProducer(ThreadedSubscriptionProducer):
             audio = speech_audio_queue.get()
             if audio is None: break
 
+            self.robbetConn.put_nowait({ "command": "speaks", "speaks": True })
+
             audio_chunks = self.audio_chunk(audio)
             chunk_size = 1024
             period = chunk_size / 16000
@@ -283,6 +286,7 @@ class PhoneProducer(ThreadedSubscriptionProducer):
                 else:
                     logging.warning("Processing time exceeds block duration. Consider optimization.")
 
+            self.robbetConn.put_nowait({ "command": "speaks", "speaks": False })
             speech_audio_queue.task_done()
 
         self.speechToAudioEvent.clear()
