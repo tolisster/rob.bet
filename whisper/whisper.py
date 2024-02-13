@@ -28,7 +28,7 @@ def recognize_whisper_api(
     wav_data.name = "SpeechRecognition_audio.wav"
 
     decoding_as_failed = False
-    temperature = 0.0
+    temperature = 0.1
     while True:
         decoding_as_failed = False
 
