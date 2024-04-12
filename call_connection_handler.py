@@ -1,3 +1,4 @@
+import os
 import time
 import asyncio
 from phone_tone import PhoneTone
@@ -28,7 +29,7 @@ class CallConnectionHandler(ConnectionHandler):
         CallConnectionHandler.current = self
 
         self.phoneTimerHandle = loop.call_later(60 * 5, lambda: self.conn.close())
-        self.pickPhoneTimerHandle = loop.call_later(10, lambda: asyncio.create_task(self.pickUp()))
+        self.pickPhoneTimerHandle = loop.call_later(5, lambda: asyncio.create_task(self.pickUp()))
 
     def onMessage(self, msg):
         if msg["command"] == "lang":
@@ -39,6 +40,15 @@ class CallConnectionHandler(ConnectionHandler):
     async def pickUp(self):
         self.phoneToneClose()
 
+        data_folder_path = None
+        try:
+            timestr = time.strftime("%Y%m%d-%H%M%S")
+            data_folder_path = f"./data/audio-{timestr}"
+            os.mkdir(data_folder_path)
+        except NameError as err:
+            print(err)
+            pass
+
         self.robbetConn = RTCConnection()
         textQueue = queue.Queue()
         speechToAudioEvent = threading.Event()
@@ -46,7 +56,7 @@ class CallConnectionHandler(ConnectionHandler):
         self.phoneProducerSubscription = CallConnectionHandler.phoneProducer.subscribe()
         self.conn.audio.putSubscription(self.phoneProducerSubscription)
 
-        self.pickUpHandle = CallPickUp(self.conn, openai, textQueue, speechToAudioEvent, self.language)
+        self.pickUpHandle = CallPickUp(self.conn, openai, textQueue, speechToAudioEvent, self.language, data_folder_path)
         self.conn.subscribe(self.onMessage)
 
         self.robbetQueue = asyncio.Queue()
@@ -60,7 +70,7 @@ class CallConnectionHandler(ConnectionHandler):
         asyncio.ensure_future(self.receiver())
 
     async def receiver(self):
-        frame_rate = 5
+        frame_rate = 3
         prev = 0
         while not self.conn.closed:
             frame = await self.conn.video.get()
@@ -74,10 +84,9 @@ class CallConnectionHandler(ConnectionHandler):
         CallConnectionHandler.phoneTone.close()
         CallConnectionHandler.phoneTone = None
 
-    async def close(self):
-        if self.robbetConn:
-            await self.robbetConn.close()
+    def close(self):
         if self.pickUpHandle:
+            self.robbetConn.close()
             self.pickUpHandle.close()
             CallConnectionHandler.phoneProducer.unsubscribe(self.phoneProducerSubscription)
             CallConnectionHandler.phoneProducer.close()

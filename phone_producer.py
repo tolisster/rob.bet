@@ -125,10 +125,11 @@ class PhoneProducer(ThreadedSubscriptionProducer):
         messages = list()
 
         system_arr = []
-        system_arr.append("You are Robbet, a robot, created by a schoolboy and his dad from the city of Chisinau, can't walk, but you have legs, can to see, turn your head and eyes in the wake of people.")
-        system_arr.append("You is reluctant to communicate speaks with sarcastic, scary in every sentence, can listen and speak.")#"speak briefly"
+        system_arr.append("You are Robbet, a robot, created by a schoolboy and his dad from the city of Chisinau, can't walk, but you have legs, can to see by camera, turn your head and eyes in the wake of people.")
+        system_arr.append("You is reluctant to communicate, can listen and speak. Speak briefly with sarcastic joke.")#"scary in every sentence"sarcastic
         if self.language:
             system_arr.append(f"Speak in {LANGUAGES[self.language]} language.")
+        system_arr.append("They're calling you. You picked up the phone.")
         c = " ".join(system_arr)
         print(f"system: {c}")
         messages.append({ "role": "system", "content": c })
@@ -137,34 +138,37 @@ class PhoneProducer(ThreadedSubscriptionProducer):
         user_content = ""
         last_language = self.language
         while not self._shouldClose:
-            if last_language != self.language:
-                c = f"The user changed the language, repeat in {LANGUAGES[self.language]}."
-                print(f"system: {c}")
-                messages.append({ "role": "system", "content": c })
-                last_language = self.language
+            if len(messages) > 1 or self.language is None:
+                self.robbetConn.put_nowait({ "command": "speaks", "speaks": 3 })
+                if last_language != self.language:
+                    c = f"The user changed the language, repeat in {LANGUAGES[self.language]}."
+                    print(f"system: {c}")
+                    messages.append({ "role": "system", "content": c })
+                    last_language = self.language
 
-            else:
-                while True:
-                    try:
-                        start_time, text, lang = self.textQueue.get(timeout=0.5)
-                        user_content += ' ' + text
-                        last_check_time = time.time()
-                    except queue.Empty:
-                        break
-
-                user_content = user_content.strip()
-                if user_content:
-                    print(f"user: {user_content}")
-                    messages.append({ "role": "user", "content": user_content })
                 else:
-                    if time.time() - last_check_time > 40:
-                        c = "Microphone is turned off or user is silent."
-                        print(f"system: {c}")
-                        messages.append({ "role": "system", "content": c })
-                        last_check_time = time.time()
-                    else:
-                        continue
+                    while True:
+                        try:
+                            start_time, text, lang = self.textQueue.get(timeout=1)
+                            user_content += ' ' + text
+                            last_check_time = time.time()
+                        except queue.Empty:
+                            break
 
+                    user_content = user_content.strip()
+                    if user_content:
+                        print(f"user: {user_content}")
+                        messages.append({ "role": "user", "content": user_content })
+                    else:
+                        if time.time() - last_check_time > 40:
+                            c = "Microphone is turned off or user is silent."
+                            print(f"system: {c}")
+                            messages.append({ "role": "system", "content": c })
+                            last_check_time = time.time()
+                        else:
+                            continue
+
+            self.robbetConn.put_nowait({ "command": "speaks", "speaks": 2 })
             stream = self.openai.chat.completions.create(
                 model="gpt-4-1106-preview",
                 messages=messages,
@@ -180,7 +184,7 @@ class PhoneProducer(ThreadedSubscriptionProducer):
 
             text_to_audio_queue = queue.Queue()
 
-            text_to_audio_thread = threading.Thread(target=self.text_to_audio, args=(text_to_audio_queue, ), name="text_to_audio")
+            text_to_audio_thread = threading.Thread(target=self.text_to_audio, args=(text_to_audio_queue, self.language), name="text_to_audio")
             text_to_audio_thread.start()
 
             finish_reason = ''
@@ -232,10 +236,10 @@ class PhoneProducer(ThreadedSubscriptionProducer):
             last_check_time = time.time()
             user_content = ''
 
-    def text_to_audio(self, text_to_audio_queue):
+    def text_to_audio(self, text_to_audio_queue, language):
         speech_audio_queue = queue.Queue()
 
-        speech_audio_thread = threading.Thread(target=self.speech_audio, args=(speech_audio_queue, ), name="speech_audio")
+        speech_audio_thread = threading.Thread(target=self.speech_audio, args=(speech_audio_queue, language), name="speech_audio")
         speech_audio_thread.start()
 
         while not self._shouldClose:
@@ -243,23 +247,25 @@ class PhoneProducer(ThreadedSubscriptionProducer):
             if data is None: break
 
             content, lang = data
-            audio = self.read_mp3_in_chunks(content)
+            try:
+                audio = self.read_mp3_in_chunks(content)
 
-            speech_audio_queue.put_nowait(audio)
-            text_to_audio_queue.task_done()
+                speech_audio_queue.put_nowait(audio)
+            finally:
+                text_to_audio_queue.task_done()
 
         speech_audio_queue.join()
         speech_audio_queue.put(None)
         speech_audio_thread.join()
 
-    def speech_audio(self, speech_audio_queue):
+    def speech_audio(self, speech_audio_queue, language):
         self.speechToAudioEvent.set()
 
         while not self._shouldClose:
             audio = speech_audio_queue.get()
             if audio is None: break
 
-            self.robbetConn.put_nowait({ "command": "speaks", "speaks": True })
+            self.robbetConn.put_nowait({ "command": "speaks", "speaks": 1 })
 
             audio_chunks = self.audio_chunk(audio)
             chunk_size = 1024
@@ -286,7 +292,7 @@ class PhoneProducer(ThreadedSubscriptionProducer):
                 else:
                     logging.warning("Processing time exceeds block duration. Consider optimization.")
 
-            self.robbetConn.put_nowait({ "command": "speaks", "speaks": False })
+            self.robbetConn.put_nowait({ "command": "speaks", "speaks": 0 })
             speech_audio_queue.task_done()
 
         self.speechToAudioEvent.clear()
@@ -310,10 +316,6 @@ class PhoneProducer(ThreadedSubscriptionProducer):
         self._setReady(True)  # Set ready state
         while not self._shouldClose:
             iteration_count += 1
-
-            # Calculate time since start
-            current_time = time.time()
-            elapsed_time = current_time - start_time
 
             data = np.random.normal(0, 0.002, chunk_size)
 

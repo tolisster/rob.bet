@@ -2,16 +2,16 @@
 <html lang="en">
 <head>
     <meta charset="utf-8">
-    <title>Robbet</title>
-    <link rel="canonical" href="https://rob.bet[uri]">
+    <title>Robbet - Your Personal Chatbot Companion</title>
+    <link rel="canonical" href="https://rob.bet/">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=0">
-    <meta name="title" content="Robbet">
-    <meta name="description" content="I was created by a [age] year old schoolboy and his dad">
+    <meta name="title" content="Robbet - Your Personal Chatbot Companion">
+    <meta name="description" content="Your Chatty Robot Pal Bringing AI and Emotion to Every Interaction!">
   <!-- Open Graph / Facebook-->
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://rob.bet/">
-  <meta property="og:title" content="Robbet">
-  <meta property="og:description" content="I was created by a [age] year old schoolboy and his dad">
+  <meta property="og:title" content="Robbet - Your Personal Chatbot Companion">
+  <meta property="og:description" content="Your Chatty Robot Pal Bringing AI and Emotion to Every Interaction!">
   <meta property="og:image" content="https://rob.bet/android-chrome-192x192.png">
   <link id="u-theme-google-font" rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:100,100i,300,300i,400,400i,500,500i,700,700i,900,900i|Open+Sans:300,300i,400,400i,600,600i,700,700i,800,800i">
     <link rel="stylesheet" href="/styles.css">
@@ -28,6 +28,19 @@
         <video id="remote-video" autoplay playsinline muted></video>
         <audio autoplay></audio>
         <select id="languages"></select>
+        <div class="button-container">
+            <button id="share-button" onclick="shareContent()">
+                <svg xmlns="http://www.w3.org/2000/svg" class="icon" aria-hidden="true" focusable="false" viewBox="0 0 448 512">
+                    <!--!Font Awesome Free 6.5.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free Copyright 2024 Fonticons, Inc.-->
+                    <path stroke="currentColor" fill="currentColor" d="M352 224c53 0 96-43 96-96s-43-96-96-96s-96 43-96 96c0 4 .2 8 .7 11.9l-94.1 47C145.4 170.2 121.9 160 96 160c-53 0-96 43-96 96s43 96 96 96c25.9 0 49.4-10.2 66.6-26.9l94.1 47c-.5 3.9-.7 7.8-.7 11.9c0 53 43 96 96 96s96-43 96-96s-43-96-96-96c-25.9 0-49.4 10.2-66.6 26.9l-94.1-47c.5-3.9 .7-7.8 .7-11.9s-.2-8-.7-11.9l94.1-47C302.6 213.8 326.1 224 352 224z"/></svg>
+            </button>
+            <a href="/about" id="support-button">
+                <svg xmlns="http://www.w3.org/2000/svg" class="icon" aria-hidden="true" focusable="false" viewBox="0 0 512 512">
+                    <!--!Font Awesome Free 6.5.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free Copyright 2024 Fonticons, Inc.-->
+                    <path stroke="currentColor" fill="currentColor" d="M47.6 300.4L228.3 469.1c7.5 7 17.4 10.9 27.7 10.9s20.2-3.9 27.7-10.9L464.4 300.4c30.4-28.3 47.6-68 47.6-109.5v-5.8c0-69.9-50.5-129.5-119.4-141C347 36.5 300.6 51.4 268 84L256 96 244 84c-32.6-32.6-79-47.5-124.6-39.9C50.5 55.6 0 115.2 0 185.1v5.8c0 41.5 17.2 81.2 47.6 109.5z"/>
+                </svg>
+            </a>
+        </div>
         <button id="call-button" type="button" class="animate" onclick="toggleCall(true)">
             <svg xmlns="http://www.w3.org/2000/svg" class="icon" aria-hidden="true" focusable="false" viewBox="0 0 512 512"><!--!Font Awesome Free 6.5.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free Copyright 2024 Fonticons, Inc.--><path d="M164.9 24.6c-7.7-18.6-28-28.5-47.4-23.2l-88 24C12.1 30.2 0 46 0 64C0 311.4 200.6 512 448 512c18 0 33.8-12.1 38.6-29.5l24-88c5.3-19.4-4.6-39.7-23.2-47.4l-96-40c-16.3-6.8-35.2-2.1-46.3 11.6L304.7 368C234.3 334.7 177.3 277.7 144 207.3L193.3 167c13.7-11.2 18.4-30 11.6-46.3l-40-96z"/></svg>
         </button>
