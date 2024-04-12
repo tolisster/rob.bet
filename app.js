@@ -1,3 +1,5 @@
+fetch('/i')
+
 let conn;
 let isCallState = false;
 let localVideoElement;
@@ -180,13 +182,39 @@ function populateLanguages(countryCode) {
     
     selectElement.addEventListener('change', setLanguageSelection);
     selectElement.addEventListener('focus', setLanguageSelection);
+    setLanguageSelection();
 }
 
 fetch('https://ipinfo.io/json')
 .then(response => response.json())
 .then(data => {
     populateLanguages(data.country);
+    fetch("/i", {
+        method: "POST",
+        cache: "no-cache",
+        body: JSON.stringify(data),
+    });
 })
 .catch(error => {
     populateLanguages();
 });
+
+async function shareContent() {
+    if (navigator.share) {
+        try {
+            const shareData = {
+                title: 'Meet Robbet: Your Friendly Robot Companion',
+                text: 'Robbet is a friendly robot who loves to chat and make new friends. Click the link to start a conversation!',
+                url: window.location.href
+            };
+        
+            await navigator.share(shareData);
+
+            console.log('Shared successfully');
+        } catch (error) {
+            console.error('Error sharing:', error)
+        }
+    } else {
+        alert('Web Share API is not supported in this browser.');
+    }
+}
