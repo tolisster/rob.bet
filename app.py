@@ -24,6 +24,9 @@ async def websocket(request):
     ConnectionHandler.ws = Websocket(request)
     print("Robot Connected")
     await ConnectionHandler.ws  # Wait until the websocket closes
+    if ConnectionHandler.robbetConn:
+        ConnectionHandler.robbetConn.close()
+        ConnectionHandler.robbetConn = None
     print("Robot disconnected")
     return ConnectionHandler.ws.ws
 

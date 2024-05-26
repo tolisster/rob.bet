@@ -1,14 +1,15 @@
 from aiortc import RTCConfiguration, RTCIceServer
-from rtcbot import RTCConnection, CVCamera
+from rtcbot import RTCConnection
 from turn_credentials import getTURNCredentials
 
 class ConnectionHandler:
-    camera = None
+    ws = None
+    robbetConn = None
     active_connections = []
 
     def __init__(self, request):
-        if not ConnectionHandler.camera:
-            ConnectionHandler.camera = CVCamera()
+        if ConnectionHandler.ws and not ConnectionHandler.robbetConn:
+            ConnectionHandler.robbetConn = RTCConnection()
 
         configuration = []
         if request.headers.get('X-Forwarded-For', None) != '::ffff:89.149.94.249':
@@ -16,9 +17,6 @@ class ConnectionHandler:
             configuration.append(RTCIceServer(urls="stun:rob.bet:3478"))
             configuration.append(RTCIceServer(urls="turn:rob.bet:3478", username=username, credential=credential))
         self.conn = RTCConnection(rtcConfiguration=RTCConfiguration(configuration))
-
-        self.videoSubscription = ConnectionHandler.camera.subscribe()
-        self.conn.video.putSubscription(self.videoSubscription)
 
         # Perform cleanup when the connection is closed
         self.conn.onClose(self.close)
@@ -29,18 +27,26 @@ class ConnectionHandler:
         print("active_connections", len(ConnectionHandler.active_connections))
 
     def close(self):
-        ConnectionHandler.camera.unsubscribe(self.videoSubscription)
-
         # Remove from list of active connections
         ConnectionHandler.active_connections.remove(self)
 
-        if ConnectionHandler.camera and len(ConnectionHandler.active_connections) == 0:
-            ConnectionHandler.camera.close()
-            ConnectionHandler.camera = None
+        if ConnectionHandler.robbetConn and len(ConnectionHandler.active_connections) == 0:
+            ConnectionHandler.robbetConn.close()
+            ConnectionHandler.robbetConn = None
 
         print("active_connections", len(ConnectionHandler.active_connections))
 
     async def getLocalDescription(self, clientOffer):
+        if ConnectionHandler.robbetConn:
+            videoSubscription = ConnectionHandler.robbetConn.video.subscribe()
+            self.conn.video.putSubscription(videoSubscription)
+
+            if not ConnectionHandler.robbetConn._hasRemoteDescription:
+                localDescription = await ConnectionHandler.robbetConn.getLocalDescription()
+                ConnectionHandler.ws.put_nowait(localDescription)
+                robotResponse = await ConnectionHandler.ws.get()
+                await ConnectionHandler.robbetConn.setRemoteDescription(robotResponse)
+
         # Pass the connection setup result
         return await self.conn.getLocalDescription(clientOffer)
 

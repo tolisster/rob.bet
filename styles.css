@@ -52,6 +52,17 @@ body {
     transition: transform 0.3s;
 }
 
+#camera-not-working {
+    position: absolute;
+    bottom: 35%;
+    margin-left: 35%;
+    margin-right: 35%;
+    text-align: center;
+    color: #aaa;
+    background-color: #555;
+    padding: 5px;
+}
+
 #call-button .icon {
     width: 2em;
     height: 2em;
@@ -100,7 +111,7 @@ option {
 /* Style for the button container */
 .button-container {
     position: fixed;
-    top: 20px;
+    top: 30%;
     right: 20px;
     display: flex;
     flex-direction: column;
@@ -109,10 +120,10 @@ option {
 
 /* Style for the share and support buttons */
 .button-container button, .button-container a {
-    margin-bottom: 10px;
+    margin-bottom: 20px;
     background-color: #555;
     color: #fff; /* Light text color */
-    padding: 5px 10px 2px;
+    padding: 10px 20px 4px;
     font-size: 16px;
     border: none;
     border-radius: 5px;
@@ -127,4 +138,27 @@ option {
     width: 1em;
     height: 1em;
     vertical-align: -.125em;
+}
+
+#youtube-video {
+    display: flex;
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    height: 15%;
+}
+  
+#youtube-video > div {
+    flex: 1;
+    overflow: hidden;
+    position: relative;
+}
+  
+#youtube-video iframe {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
 }
