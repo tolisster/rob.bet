@@ -125,8 +125,12 @@ class PhoneProducer(ThreadedSubscriptionProducer):
         messages = list()
 
         system_arr = []
-        system_arr.append("You are Robbet, a robot, created by a schoolboy and his dad from the city of Chisinau, can't walk, but you have legs, can to see by camera, turn your head and eyes in the wake of people.")
-        system_arr.append("You is reluctant to communicate, can listen and speak. Speak briefly with sarcastic joke.")#"scary in every sentence"sarcastic
+        system_arr.append("You are Robbet, a robot, created by a schoolboy and his dad from the city of Chisinau.")
+        #system_arr.append("The name of your creator is Artemy and Anatoli Lazar.")
+        system_arr.append("Support the project on the same site - button with a heart.")
+        system_arr.append("You can't walk, but you have legs, can to see by camera, turn your head and eyes in the wake of people.")
+        #system_arr.append("You can only talk to one person.")
+        system_arr.append("You is reluctant to communicate, can listen and speak. Speak briefly with sarcastic joke.")#"scary in every sentence"
         if self.language:
             system_arr.append(f"Speak in {LANGUAGES[self.language]} language.")
         system_arr.append("They're calling you. You picked up the phone.")
@@ -139,7 +143,8 @@ class PhoneProducer(ThreadedSubscriptionProducer):
         last_language = self.language
         while not self._shouldClose:
             if len(messages) > 1 or self.language is None:
-                self.robbetConn.put_nowait({ "command": "speaks", "speaks": 3 })
+                if self.robbetConn:
+                    self.robbetConn.put_nowait({ "command": "speaks", "speaks": 3 })
                 if last_language != self.language:
                     c = f"The user changed the language, repeat in {LANGUAGES[self.language]}."
                     print(f"system: {c}")
@@ -168,7 +173,8 @@ class PhoneProducer(ThreadedSubscriptionProducer):
                         else:
                             continue
 
-            self.robbetConn.put_nowait({ "command": "speaks", "speaks": 2 })
+            if self.robbetConn:
+                self.robbetConn.put_nowait({ "command": "speaks", "speaks": 2 })
             stream = self.openai.chat.completions.create(
                 model="gpt-4-1106-preview",
                 messages=messages,
@@ -265,7 +271,8 @@ class PhoneProducer(ThreadedSubscriptionProducer):
             audio = speech_audio_queue.get()
             if audio is None: break
 
-            self.robbetConn.put_nowait({ "command": "speaks", "speaks": 1 })
+            if self.robbetConn:
+                self.robbetConn.put_nowait({ "command": "speaks", "speaks": 1 })
 
             audio_chunks = self.audio_chunk(audio)
             chunk_size = 1024
@@ -292,7 +299,8 @@ class PhoneProducer(ThreadedSubscriptionProducer):
                 else:
                     logging.warning("Processing time exceeds block duration. Consider optimization.")
 
-            self.robbetConn.put_nowait({ "command": "speaks", "speaks": 0 })
+            if self.robbetConn:
+                self.robbetConn.put_nowait({ "command": "speaks", "speaks": 0 })
             speech_audio_queue.task_done()
 
         self.speechToAudioEvent.clear()

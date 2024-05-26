@@ -15,6 +15,7 @@ class CallConnectionHandler(ConnectionHandler):
     current = None
     phoneTone = None
     pickUpHandle = None
+    robbetQueue = asyncio.Queue()
 
     def __init__(self, request, language, loop):
         self.language = language
@@ -49,28 +50,19 @@ class CallConnectionHandler(ConnectionHandler):
             print(err)
             pass
 
-        self.robbetConn = RTCConnection()
         textQueue = queue.Queue()
         speechToAudioEvent = threading.Event()
-        CallConnectionHandler.phoneProducer = PhoneProducer(openai=openai, textQueue=textQueue, speechToAudioEvent=speechToAudioEvent, language=self.language, robbetConn=self.robbetConn)
+        CallConnectionHandler.phoneProducer = PhoneProducer(openai=openai, textQueue=textQueue, speechToAudioEvent=speechToAudioEvent, language=self.language, robbetConn=ConnectionHandler.robbetConn)
         self.phoneProducerSubscription = CallConnectionHandler.phoneProducer.subscribe()
         self.conn.audio.putSubscription(self.phoneProducerSubscription)
 
         self.pickUpHandle = CallPickUp(self.conn, openai, textQueue, speechToAudioEvent, self.language, data_folder_path)
         self.conn.subscribe(self.onMessage)
 
-        self.robbetQueue = asyncio.Queue()
-        self.robbetConn.video.putSubscription(self.robbetQueue)
-
-        localDescription = await self.robbetConn.getLocalDescription()
-        ConnectionHandler.ws.put_nowait(localDescription)
-        robotResponse = await ConnectionHandler.ws.get()
-        await self.robbetConn.setRemoteDescription(robotResponse)
-
         asyncio.ensure_future(self.receiver())
 
     async def receiver(self):
-        frame_rate = 3
+        frame_rate = 1
         prev = 0
         while not self.conn.closed:
             frame = await self.conn.video.get()
@@ -86,7 +78,6 @@ class CallConnectionHandler(ConnectionHandler):
 
     def close(self):
         if self.pickUpHandle:
-            self.robbetConn.close()
             self.pickUpHandle.close()
             CallConnectionHandler.phoneProducer.unsubscribe(self.phoneProducerSubscription)
             CallConnectionHandler.phoneProducer.close()
@@ -100,3 +91,9 @@ class CallConnectionHandler(ConnectionHandler):
 
         super().close()
         print("Call Phone Tone Closed")
+
+    async def getLocalDescription(self, clientOffer):
+        if ConnectionHandler.robbetConn:
+            ConnectionHandler.robbetConn.video.putSubscription(CallConnectionHandler.robbetQueue)
+
+        return await super().getLocalDescription(clientOffer)
