@@ -1,17 +1,17 @@
 import io
 import time
-import re
 import asyncio
 import logging
 import numpy as np
 import threading, queue
 import requests
 from pydub import AudioSegment
-#import nltk
-#nltk.download('punkt')
 
 from rtcbot.base import ThreadedSubscriptionProducer
 from whisper.languages import LANGUAGES
+
+from sentence_stream import SentenceStream
+from message_appender import add_message_to_file, MessageAppender
 
 
 def speed_change(sound, speed=1.0):
@@ -29,13 +29,14 @@ def speed_change(sound, speed=1.0):
 class PhoneProducer(ThreadedSubscriptionProducer):
     _log = logging.getLogger("robbet.phone_producer")
 
-    def __init__(self, openai, textQueue, speechToAudioEvent, language, robbetConn):
+    def __init__(self, openai, textQueue, speechToAudioEvent, language, robbetConn, output_path):
         self.openai = openai
         self.textQueue = textQueue
         self.speechToAudioEvent = speechToAudioEvent
         self.language = language
         self.last_lang = None
         self.robbetConn = robbetConn
+        self.output_path = output_path
 
         super().__init__(defaultSubscriptionType=asyncio.Queue, logger=self._log)
 
@@ -94,33 +95,6 @@ class PhoneProducer(ThreadedSubscriptionProducer):
 
             yield chunk
 
-    def __sentences(self, text):
-        sentences = re.split(r'([.:;?!] |\n)', text)
-        #sentences = nltk.sent_tokenize(text)
-        #print(sentences)
-        if len(sentences) > 1:
-            for i in range(0, len(sentences), 2):
-                s = "".join(sentences[i:i+2])
-                #print(i, len(sentences), s)
-                if i == len(sentences) - 1:
-                    yield s, False
-                else:
-                    yield s, True
-
-    def __section(self, string):
-        sections = re.split(r'\[([a-z]{2})[^\]]*\]', string)
-        #print(string, sections)
-        if len(sections) == 1:
-            text = string.strip()
-            if text:
-                yield text, self.last_lang
-        for j in range(1, len(sections), 2):
-            self.last_lang = sections[j]
-            text = sections[j+1].strip()
-            #print(j, self.last_lang, text)
-            if text:
-                yield text, self.last_lang
-
     def _work(self):
         messages = list()
 
@@ -136,111 +110,72 @@ class PhoneProducer(ThreadedSubscriptionProducer):
         system_arr.append("They're calling you. You picked up the phone.")
         c = " ".join(system_arr)
         print(f"system: {c}")
-        messages.append({ "role": "system", "content": c })
+        with open(self.output_path / "dialog.txt", "a+") as file:
+            add_message_to_file("system", c, file, messages)
 
         last_check_time = time.time()
         user_content = ""
         last_language = self.language
         while not self._shouldClose:
-            if len(messages) > 1 or self.language is None:
-                if self.robbetConn:
-                    self.robbetConn.put_nowait({ "command": "speaks", "speaks": 3 })
-                if last_language != self.language:
-                    c = f"The user changed the language, repeat in {LANGUAGES[self.language]}."
-                    print(f"system: {c}")
-                    messages.append({ "role": "system", "content": c })
-                    last_language = self.language
-
-                else:
-                    while True:
-                        try:
-                            start_time, text, lang = self.textQueue.get(timeout=1)
-                            user_content += ' ' + text
-                            last_check_time = time.time()
-                        except queue.Empty:
-                            break
-
-                    user_content = user_content.strip()
-                    if user_content:
-                        print(f"user: {user_content}")
-                        messages.append({ "role": "user", "content": user_content })
+            with open(self.output_path / "dialog.txt", "a+") as file:
+                if len(messages) > 1 or self.language is None:
+                    if self.robbetConn:
+                        self.robbetConn.put_nowait({ "command": "speaks", "speaks": 3 })
+                    if last_language != self.language:
+                        c = f"The user changed the language, repeat in {LANGUAGES[self.language]}."
+                        add_message_to_file("system", c, file, messages)
+                        last_language = self.language
                     else:
-                        if time.time() - last_check_time > 40:
-                            c = "Microphone is turned off or user is silent."
-                            print(f"system: {c}")
-                            messages.append({ "role": "system", "content": c })
-                            last_check_time = time.time()
+                        while True:
+                            try:
+                                start_time, text, lang = self.textQueue.get(timeout=1)
+                                user_content += ' ' + text
+                                last_check_time = time.time()
+                            except queue.Empty:
+                                break
+
+                        user_content = user_content.strip()
+                        if user_content:
+                            add_message_to_file("user", user_content, file, messages)
                         else:
-                            continue
+                            if time.time() - last_check_time > 40:
+                                add_message_to_file("system", "Microphone is turned off or user is silent.", file, messages)
+                                last_check_time = time.time()
+                            else:
+                                continue
 
-            if self.robbetConn:
-                self.robbetConn.put_nowait({ "command": "speaks", "speaks": 2 })
-            stream = self.openai.chat.completions.create(
-                model="gpt-4-1106-preview",
-                messages=messages,
-                temperature=1.0,
-                stream=True,
-            )
+                if self.robbetConn:
+                    self.robbetConn.put_nowait({ "command": "speaks", "speaks": 2 })
+                stream = self.openai.chat.completions.create(
+                    model="gpt-4o",
+                    messages=messages,
+                    temperature=0.9,
+                    stream=True,
+                )
 
-            if self._shouldClose:
-                break
+                if self._shouldClose:
+                    break
 
-            if not self.textQueue.empty():
-                continue
-
-            text_to_audio_queue = queue.Queue()
-
-            text_to_audio_thread = threading.Thread(target=self.text_to_audio, args=(text_to_audio_queue, self.language), name="text_to_audio")
-            text_to_audio_thread.start()
-
-            finish_reason = ''
-            content = ''
-            role = ''
-            sentence = ''
-            for chunk in stream:
-                logging.debug(chunk.model_dump_json())
-                if not chunk.choices:
+                if not self.textQueue.empty():
                     continue
 
-                if chunk.choices[0].finish_reason is None:
-                    chunk_message = chunk.choices[0].delta
-                    #print(f"Message received after request: {chunk_message}")
-                    if chunk_message.role is not None:
-                        role = chunk_message.role
-                        #print(f'{role}: ', end="", flush=True)
+                text_to_audio_queue = queue.Queue()
 
-                    if chunk_message.content:
-                        content += chunk_message.content
-                        #print(chunk_message.content, end="", flush=True)
+                text_to_audio_thread = threading.Thread(target=self.text_to_audio, args=(text_to_audio_queue, self.language), name="text_to_audio")
+                text_to_audio_thread.start()
 
-                        sentence += chunk_message.content
-                        sentences = self.__sentences(sentence)
-                        #sentences = nltk.sent_tokenize(sentence)
-                        #print(sentences)
-                        for s, terminated in sentences:
-                            if not terminated:
-                                sentence = s
-                            else:
-                                sections = self.__section(s)
-                                #print(s, sections)
-                                for text, lang in sections:
-                                    text_to_audio_queue.put_nowait((text, lang))
-                else:
-                    finish_reason = chunk.choices[0].finish_reason
+                sentence_stream = SentenceStream(stream)
+                for text, lang in sentence_stream:
+                    text_to_audio_queue.put_nowait((text, lang))
 
-            #print(flush=True)
-            if sentence:
-                text_to_audio_queue.put_nowait((sentence.strip(), self.last_lang))
+                text_to_audio_queue.join()
+                text_to_audio_queue.put(None)
+                text_to_audio_thread.join()
 
-            text_to_audio_queue.join()
-            text_to_audio_queue.put(None)
-            text_to_audio_thread.join()
+                add_message_to_file(sentence_stream.role, sentence_stream.content, file, messages)
 
-            print(f'{role}: {content}')
-            messages.append({ "role": role, "content": content })
-
-            last_check_time = time.time()
-            user_content = ''
+                last_check_time = time.time()
+                user_content = ''
 
     def text_to_audio(self, text_to_audio_queue, language):
         speech_audio_queue = queue.Queue()
