@@ -12,7 +12,7 @@ class ConnectionHandler:
             ConnectionHandler.robbetConn = RTCConnection()
 
         configuration = []
-        if request.headers.get('X-Forwarded-For', None) != '::ffff:89.149.94.249':
+        if request.headers.get('X-Forwarded-For', None) != '89.149.94.249':
             username, credential = getTURNCredentials()
             configuration.append(RTCIceServer(urls="stun:rob.bet:3478"))
             configuration.append(RTCIceServer(urls="turn:rob.bet:3478", username=username, credential=credential))

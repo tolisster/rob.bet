@@ -1,4 +1,3 @@
-import os
 import time
 import asyncio
 from phone_tone import PhoneTone
@@ -7,7 +6,8 @@ from call_pick_up import CallPickUp
 from phone_producer import PhoneProducer
 from openai import OpenAI
 import queue, threading
-from rtcbot import RTCConnection
+from pathlib import Path
+
 
 openai = OpenAI()
 
@@ -18,6 +18,11 @@ class CallConnectionHandler(ConnectionHandler):
     robbetQueue = asyncio.Queue()
 
     def __init__(self, request, language, loop):
+        date_str = time.strftime("%Y%m%d")
+        time_str = time.strftime("%Y%m%d-%H%M%S")
+        self.output_path = Path("/home/artemy/data/robbet") / date_str / time_str
+        self.output_path.mkdir(parents=True, exist_ok=True)
+
         self.language = language
         CallConnectionHandler.phoneTone = PhoneTone(PhoneTone.ringing_tone_style)
 
@@ -41,22 +46,13 @@ class CallConnectionHandler(ConnectionHandler):
     async def pickUp(self):
         self.phoneToneClose()
 
-        data_folder_path = None
-        try:
-            timestr = time.strftime("%Y%m%d-%H%M%S")
-            data_folder_path = f"./data/audio-{timestr}"
-            os.mkdir(data_folder_path)
-        except NameError as err:
-            print(err)
-            pass
-
         textQueue = queue.Queue()
         speechToAudioEvent = threading.Event()
-        CallConnectionHandler.phoneProducer = PhoneProducer(openai=openai, textQueue=textQueue, speechToAudioEvent=speechToAudioEvent, language=self.language, robbetConn=ConnectionHandler.robbetConn)
+        CallConnectionHandler.phoneProducer = PhoneProducer(openai=openai, textQueue=textQueue, speechToAudioEvent=speechToAudioEvent, language=self.language, robbetConn=ConnectionHandler.robbetConn, output_path=self.output_path)
         self.phoneProducerSubscription = CallConnectionHandler.phoneProducer.subscribe()
         self.conn.audio.putSubscription(self.phoneProducerSubscription)
 
-        self.pickUpHandle = CallPickUp(self.conn, openai, textQueue, speechToAudioEvent, self.language, data_folder_path)
+        self.pickUpHandle = CallPickUp(self.conn, openai, textQueue, speechToAudioEvent, self.language, self.output_path)
         self.conn.subscribe(self.onMessage)
 
         asyncio.ensure_future(self.receiver())
