@@ -44,7 +44,7 @@ def recognize_whisper_api(
             logging.info('nynorsk')
             return None, None
 
-        if not transcript.segments or transcript.segments[0]["avg_logprob"] > -1 and transcript.segments[0]["compression_ratio"] < 2.4:
+        if not transcript.segments or transcript.segments[0].avg_logprob > -1 and transcript.segments[0].compression_ratio < 2.4:
             break
 
         logging.warning('Transcribe decoding as failed')
@@ -55,7 +55,7 @@ def recognize_whisper_api(
         temperature += 0.2
         wav_data.seek(0)
 
-    if transcript.segments and transcript.segments[0]["no_speech_prob"] < 0.6:
+    if transcript.segments and transcript.segments[0].no_speech_prob < 0.6:
         return transcript.text, TO_LANGUAGE_CODE[transcript.language]
 
     logging.info('silence')
