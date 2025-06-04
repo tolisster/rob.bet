@@ -1,3 +1,4 @@
+requests
 aiortc
 pyserial
 pyserial-asyncio
