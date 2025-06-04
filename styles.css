@@ -2,7 +2,6 @@ body {
     font-family: Arial, sans-serif;
     margin: 0;
     padding: 0;
-    overflow: hidden; /* Prevent scrolling on mobile devices */
     background-color: #222; /* Dark background color */
     color: #fff; /* Light text color */
 }
@@ -138,27 +137,4 @@ option {
     width: 1em;
     height: 1em;
     vertical-align: -.125em;
-}
-
-#youtube-video {
-    display: flex;
-    position: absolute;
-    bottom: 0;
-    left: 0;
-    width: 100%;
-    height: 15%;
-}
-  
-#youtube-video > div {
-    flex: 1;
-    overflow: hidden;
-    position: relative;
-}
-  
-#youtube-video iframe {
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 100%;
 }
