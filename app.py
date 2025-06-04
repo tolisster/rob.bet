@@ -47,7 +47,7 @@ async def connect(request):
 async def index(request):
     ip = request.headers.get('X-Forwarded-For', None)
     with open("index.html", "r") as f, open("../Robbet/gtag.html", "r") as gtagf:
-        html = f.read().replace('<!-- gtag -->', '' if ip == '89.149.94.249' else gtagf.read())
+        html = f.read().replace('<!-- gtag -->', '' if ip == '89.149.94.239' else gtagf.read())
         return web.Response(content_type="text/html", text=html)
 
 @routes.get("/i")
@@ -77,7 +77,7 @@ async def rtcbotjs(request):
 async def appjs(request):
     with open("app.js", "r") as f, open("in-browser-language.js", "r") as iblf:
         content = f.read()
-        if request.headers.get('X-Forwarded-For', None) != '89.149.94.249':
+        if request.headers.get('X-Forwarded-For', None) != '89.149.94.239':
             username, credential = getTURNCredentials()
             content = content.replace("username = 'robbet'", f"username = '{username}'")
             content = content.replace("credential = ''", f"credential = '{credential}'")

@@ -138,7 +138,7 @@ class PhoneProducer(ThreadedSubscriptionProducer):
                         if user_content:
                             add_message_to_file("user", user_content, file, messages)
                         else:
-                            if time.time() - last_check_time > 40:
+                            if time.time() - last_check_time > 20:
                                 add_message_to_file("system", "Microphone is turned off or user is silent.", file, messages)
                                 last_check_time = time.time()
                             else:
