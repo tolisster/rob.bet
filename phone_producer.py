@@ -147,9 +147,9 @@ class PhoneProducer(ThreadedSubscriptionProducer):
                 if self.robbetConn:
                     self.robbetConn.put_nowait({ "command": "speaks", "speaks": 2 })
                 stream = self.openai.chat.completions.create(
-                    model="gpt-4o",
+                    model="gpt-6-luna",
                     messages=messages,
-                    temperature=0.9,
+                    #temperature=0.9,
                     stream=True,
                 )
 
@@ -172,6 +172,7 @@ class PhoneProducer(ThreadedSubscriptionProducer):
                 text_to_audio_queue.put(None)
                 text_to_audio_thread.join()
 
+                print(f'{sentence_stream.role}: {sentence_stream.content}')
                 add_message_to_file(sentence_stream.role, sentence_stream.content, file, messages)
 
                 last_check_time = time.time()
