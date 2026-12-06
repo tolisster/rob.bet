@@ -44,11 +44,11 @@ class SentenceStream:
                 chunk_message = chunk.choices[0].delta
                 if chunk_message.role is not None:
                     self.role = chunk_message.role
-                    print(f'{self.role}: ', end="", flush=True)
+                    #print(f'{self.role}: ', end="", flush=True)
 
                 if chunk_message.content:
                     self.content += chunk_message.content
-                    print(chunk_message.content, end="", flush=True)
+                    #print(chunk_message.content, end="", flush=True)
 
                     sentence += chunk_message.content
                     sentences = self.__sentences(sentence)
@@ -63,6 +63,6 @@ class SentenceStream:
             else:
                 finish_reason = chunk.choices[0].finish_reason
 
-        print(flush=True)
+        #print(flush=True)
         if sentence:
             yield sentence.strip(), self.last_lang
