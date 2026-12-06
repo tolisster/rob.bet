@@ -1,12 +1,15 @@
 import hashlib
 import hmac
 import base64
+import os
 from time import time
 
 
 def getTURNCredentials():
     user = 'robbet'
-    secret = '__REMOVED_TURN_SECRET__'
+    secret = os.environ.get('TURN_SECRET')
+    if not secret:
+        raise RuntimeError('TURN_SECRET environment variable is required')
 
     ttl = 24 * 3600 # Time to live
     timestamp = int(time()) + ttl
