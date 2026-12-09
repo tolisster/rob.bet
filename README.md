@@ -55,6 +55,35 @@ export TURN_SECRET="..."
 
 `TURN_SECRET` is used to generate temporary TURN credentials. The application raises an error if it is missing while creating a non-exempt connection.
 
+Local-network clients are detected automatically in `10.0.0.0/8`, `172.16.0.0/12`,
+`192.168.0.0/16`, loopback, and IPv6 private/link-local ranges. The server's
+current public IPv4 address is also detected dynamically through
+`https://api.ipify.org` and refreshed every five minutes.
+
+For additional fixed public IPs, set:
+
+```bash
+export LOCAL_CLIENT_IPS="89.149.94.239,203.0.113.10"
+```
+
+### Dynamic Porkbun DNS
+
+Set the Porkbun credentials and run the updater periodically:
+
+```bash
+export PORKBUN_API_KEY="..."
+export PORKBUN_SECRET_API_KEY="..."
+export PORKBUN_DOMAIN="rob.bet"
+export PORKBUN_SUBDOMAIN="@,dub"
+python3 update_porkbun_dns.py
+```
+
+For automatic updates, add a cron entry:
+
+```cron
+*/5 * * * * cd /home/artemy/source/repos/rob.bet && /usr/bin/python3 update_porkbun_dns.py >> /tmp/robbet-dns.log 2>&1
+```
+
 ## Running
 
 Start the server from this repository directory:

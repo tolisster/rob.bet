@@ -18,6 +18,7 @@ from busy_connection_handler import BusyConnectionHandler
 from call_connection_handler import CallConnectionHandler
 from connection_handler import ConnectionHandler
 from turn_credentials import getTURNCredentials
+from client_ip import get_client_ip, is_local_client
 
 @routes.get("/ws")
 async def websocket(request):
@@ -45,14 +46,14 @@ async def connect(request):
 
 @routes.get("/")
 async def index(request):
-    ip = request.headers.get('X-Forwarded-For', None)
+    ip = get_client_ip(request)
     with open("index.html", "r") as f, open("../Robbet/gtag.html", "r") as gtagf:
-        html = f.read().replace('<!-- gtag -->', '' if ip == '89.149.94.239' else gtagf.read())
+        html = f.read().replace('<!-- gtag -->', '' if is_local_client(request) else gtagf.read())
         return web.Response(content_type="text/html", text=html)
 
 @routes.get("/i")
 async def i(request):
-    ip = request.headers.get('X-Forwarded-For', None)
+    ip = get_client_ip(request)
     user_agent = request.headers.get('User-Agent')
     print("i", ip, user_agent)
     return web.json_response({})
@@ -60,7 +61,7 @@ async def i(request):
 @routes.post("/i")
 async def i(request):
     data = await request.json()
-    ip = request.headers.get('X-Forwarded-For', None)
+    ip = get_client_ip(request)
     print("i", ip, data)
     return web.json_response({})
 
@@ -77,7 +78,7 @@ async def rtcbotjs(request):
 async def appjs(request):
     with open("app.js", "r") as f, open("in-browser-language.js", "r") as iblf:
         content = f.read()
-        if request.headers.get('X-Forwarded-For', None) != '89.149.94.239':
+        if not is_local_client(request):
             username, credential = getTURNCredentials()
             content = content.replace("username = 'robbet'", f"username = '{username}'")
             content = content.replace("credential = ''", f"credential = '{credential}'")

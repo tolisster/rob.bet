@@ -10,7 +10,59 @@
             "request": "launch",
             "program": "${workspaceFolder}/app.py",
             "console": "integratedTerminal",
-            "justMyCode": true
+            "cwd": "${workspaceFolder}",
+            "justMyCode": true,
+            "env": {
+                "OPENAI_API_KEY": "${input:openaiApiKey}",
+                "TURN_SECRET": "${input:turnSecret}"
+            }
+        },
+        {
+            "name": "Python: update_porkbun_dns.py (Debug)",
+            "type": "debugpy",
+            "request": "launch",
+            "program": "${workspaceFolder}/update_porkbun_dns.py",
+            "console": "integratedTerminal",
+            "cwd": "${workspaceFolder}",
+            "justMyCode": true,
+            "env": {
+                "PORKBUN_API_KEY": "${input:porkbunApiKey}",
+                "PORKBUN_SECRET_API_KEY": "${input:porkbunSecretApiKey}",
+                "PORKBUN_DOMAIN": "${input:porkbunDomain}",
+                "PORKBUN_SUBDOMAIN": "@,dub"
+            }
+        }
+    ],
+    "inputs": [
+        {
+            "id": "openaiApiKey",
+            "type": "promptString",
+            "description": "OpenAI API key",
+            "password": true
+        },
+        {
+            "id": "turnSecret",
+            "type": "promptString",
+            "description": "TURN secret",
+            "password": true
+        },
+        {
+            "id": "porkbunApiKey",
+            "type": "promptString",
+            "description": "Porkbun API key",
+            "password": true
+        },
+        {
+            "id": "porkbunSecretApiKey",
+            "type": "promptString",
+            "description": "Porkbun secret API key",
+            "password": true
+        },
+        {
+            "id": "porkbunDomain",
+            "type": "promptString",
+            "description": "Porkbun domain",
+            "default": "rob.bet"
         }
     ]
 }

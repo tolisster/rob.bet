@@ -1,6 +1,7 @@
 from aiortc import RTCConfiguration, RTCIceServer
 from rtcbot import RTCConnection
 from turn_credentials import getTURNCredentials
+from client_ip import is_local_client
 
 class ConnectionHandler:
     ws = None
@@ -12,7 +13,7 @@ class ConnectionHandler:
             ConnectionHandler.robbetConn = RTCConnection()
 
         configuration = []
-        if request.headers.get('X-Forwarded-For', None) != '89.149.94.239':
+        if not is_local_client(request):
             username, credential = getTURNCredentials()
             configuration.append(RTCIceServer(urls="stun:rob.bet:3478"))
             configuration.append(RTCIceServer(urls="turn:rob.bet:3478", username=username, credential=credential))
